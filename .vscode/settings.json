@@ -1,0 +1,4 @@
+{
+    "appService.defaultWebAppToDeploy": "/subscriptions/036b7f70-4935-4945-aa3a-62e93711e40c/AppServices/subscriptions/036b7f70-4935-4945-aa3a-62e93711e40c/resourceGroups/appsvc_linux_centralus/providers/Microsoft.Web/sites/amab2100-project-backend-dt190g",
+    "appService.deploySubpath": "."
+}
