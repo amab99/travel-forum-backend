@@ -2,6 +2,7 @@
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
+const jsonfile = require('jsonfile');
 
 // Create an Express application
 const app = express();
@@ -18,24 +19,37 @@ app.listen(port, function() {
 });
 
 
-var fs = require('fs');
-var fileData = fs.readFileSync("travelers-db.json", {encoding: 'utf-8'});
+var fileData = "travelers-db.json";
+let travelersData = [];
 
-var travelersData = JSON.parse(fileData).travelers;
+jsonfile.readFile(fileData, function(err, obj) {
+    if(err){
+        console.log(err);
+    } else{
+        console.log(obj),
+        travelersData = obj;
+    }
+});
+
+function writeToFile() {
+    jsonfile.writeFile(fileData, travelersData, function(err) {
+        console.log(err);
+    })
+}
+
 
 // Get all travelers
 app.get("/api/travelers", function(req, res) {
-
-    res.status(200).send(travelersData);
+    res.status(200).send(travelersData.travelers);
 
 });
 
 // Get a specific traveler
-// based om the social security number 
+// based om the social security number
 app.get("/api/traveler/:socialSecurityNumber", function(req, res) {
 
     // Find the the traveler in the array that match the socialSecurityNumber
-    const traveler = travelersData.find(traveler => traveler.socialSecurityNumber === req.params.socialSecurityNumber);
+    const traveler = travelersData.travelers.find(traveler => traveler.socialSecurityNumber === req.params.socialSecurityNumber);
 
     // If the traveler with the socialSecurityNumber is found then return object with the traveler data
     // If no traveler with socialSecurityNumber found then return the error msg
@@ -51,7 +65,7 @@ app.get("/api/traveler/:socialSecurityNumber", function(req, res) {
 app.post("/api/traveler", function(req, res){
 
     // Find traveler in the array that match the socialSecurityNumber
-    const ssn = travelersData.some((data => data.socialSecurityNumber === req.body.socialSecurityNumber));
+    const ssn = travelersData.travelers.some((data => data.socialSecurityNumber === req.body.socialSecurityNumber));
 
     // If no traveler with the social Security number  exists, return an array with the new traveler data
     // Else return error msg
@@ -65,17 +79,18 @@ app.post("/api/traveler", function(req, res){
             phoneNumber: req.body.phoneNumber,
             destination: req.body.destination
         }
-
-        travelersData.push(newTraveler);
-        res.status(201).json(travelersData.find(data => data.socialSecurityNumber === req.body.socialSecurityNumber));
+        travelersData.travelers.push(newTraveler);
+        res.status(201).json(travelersData.travelers.find(data => data.socialSecurityNumber === req.body.socialSecurityNumber));
     }else {
         res.status(409).json({error: 'Traveler with this social security number ' + req.body.socialSecurityNumber +' already exists'});
     }
 
+    // call write to file
+    writeToFile();
 });
 
 
-// update a traveler 
+// update a traveler
 // based on the socialSecurityNumber
 app.put("/api/traveler/:socialSecurityNumber", function(req, res) {
 
@@ -90,7 +105,7 @@ app.put("/api/traveler/:socialSecurityNumber", function(req, res) {
     let destination= req.body.destination;
 
     // Find traveler in the array that match the socialSecurityNumber
-    let traveler = travelersData.findIndex((data) => data.socialSecurityNumber === ssn);
+    let traveler = travelersData.travelers.findIndex((data) => data.socialSecurityNumber === ssn);
 
     // If no traveler with the socialSecurityNumber found then return error msg
     if(!traveler) {
@@ -99,7 +114,7 @@ app.put("/api/traveler/:socialSecurityNumber", function(req, res) {
     }
 
     // Check if any field is not filled
-    if(!travelersData[traveler].firstName || !travelersData[traveler].surName || !travelersData[traveler].socialSecurityNumber || !travelersData[traveler].email|| !travelersData[traveler].phoneNumber || !travelersData[traveler].destination) {
+    if(!travelersData.travelers[traveler].firstName || !travelersData.travelers[traveler].surName || !travelersData.travelers[traveler].socialSecurityNumber || !travelersData.travelers[traveler].email|| !travelersData.travelers[traveler].phoneNumber || !travelersData.travelers[traveler].destination) {
         res.status(404).json({error: "Please check that all the fields firstname, surname, socialSecurityNumber, phonenumber and destination is filled"})
     };
 
@@ -108,21 +123,24 @@ app.put("/api/traveler/:socialSecurityNumber", function(req, res) {
     // Else, return error msg
     if (traveler >= 0) {
         // Update the traveler data
-        let updTraveler = travelersData[traveler];
+        let updTraveler = travelersData.travelers[traveler];
         updTraveler.firstName = firstName;
         updTraveler.surName = surName;
         updTraveler.email = email;
         updTraveler.phoneNumber = phoneNumber;
         updTraveler.destination = destination;
+    
+        // call write to file
+        writeToFile();
         res.send(updTraveler);
-        res.status(200).json(travelersData.filter(data => data.socialSecurityNumber === req.params.socialSecurityNumber));
+        res.status(200).json(travelersData.travelers.filter(data => data.socialSecurityNumber === req.params.socialSecurityNumber));
     }  else {
         res.status(404).json({"error": "Traveler with social security number " + req.params.socialSecurityNumber + " not found"});
     }
 });
 
 
-// Delete a traveler based on socialSecurityNumber 
+// Delete a traveler based on socialSecurityNumber
 app.delete("/api/traveler/:socialSecurityNumber", function(req, res) {
 
     // Get the socialSecurityNumber for the traveler
@@ -130,12 +148,13 @@ app.delete("/api/traveler/:socialSecurityNumber", function(req, res) {
 
     // Loop throught the traveler array and if the socialSecurityNumber matches this in the parameter
     // then return an object with the traveler data and delete the traveler.
-    for(var i=0; i<travelersData.length; i++) {
-        if(travelersData[i].socialSecurityNumber == ssn){
-            res.status(200).send(travelersData.splice(i, 1));
+    for(var i=0; i<travelersData.travelers.length; i++) {
+        if(travelersData.travelers[i].socialSecurityNumber == ssn){
+            res.status(200).send(travelersData.travelers.splice(i, 1));
+            writeToFile();
         };
     };
 
     res.status(404).send({"error" : "Traveler with social Security Number " + req.params.socialSecurityNumber + " is not found"});
-  
+
 });
